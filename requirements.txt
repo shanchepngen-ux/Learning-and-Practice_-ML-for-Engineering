@@ -1,6 +1,5 @@
-
 streamlit
 numpy
-h5py
+pillow
 joblib
 scikit-learn
