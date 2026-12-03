@@ -1,5 +1,7 @@
 streamlit
 numpy
+pandas
 pillow
-joblib
+scipy
 scikit-learn
+joblib
