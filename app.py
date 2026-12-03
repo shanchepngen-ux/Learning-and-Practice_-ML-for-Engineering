@@ -1,100 +1,34 @@
 
 import streamlit as st
-import numpy as np
-import h5py
 import joblib
+import numpy as np
+from PIL import Image
 
-st.set_page_config(
-    page_title="Landslide Image Explorer",
-    page_icon="🌍",
-    layout="centered"
-)
-
-st.title("🌍 Landslide Image Explorer")
-
-st.write(
-    "Upload a Landslide4Sense satellite image "
-    "to explore its similarity to previously identified clusters."
-)
-
-@st.cache_resource
-def load_model():
-    return joblib.load(
-        "saved_model/landslide_kmeans_model.joblib"
-    )
-
-def extract_features(uploaded_file):
-
-    with h5py.File(uploaded_file, "r") as f:
-        image = f["img"][:]
-
-    if image.shape != (128, 128, 14):
-        raise ValueError(
-            "Expected an image with dimensions 128 × 128 × 14."
-        )
-
-    features = []
-
-    for band in range(image.shape[-1]):
-
-        band_data = image[:, :, band]
-        valid = np.isfinite(band_data)
-
-        if valid.any():
-            features.extend([
-                np.mean(band_data[valid]),
-                np.std(band_data[valid])
-            ])
-        else:
-            features.extend([np.nan, np.nan])
-
-    return np.array(features).reshape(1, -1)
+st.title("Landslide Image Clustering")
 
 uploaded_file = st.file_uploader(
-    "Choose a Landslide4Sense HDF5 image",
-    type=["h5"]
+    "Upload a satellite image",
+    type=["jpg", "jpeg"]
 )
 
 if uploaded_file is not None:
 
-    if st.button("Analyze Image"):
+    image = Image.open(uploaded_file).convert("RGB")
+    st.image(image, caption="Uploaded image",
+             use_container_width=True)
 
-        try:
-            model = load_model()
+    features = extract_jpeg_features(uploaded_file)
 
-            features = extract_features(uploaded_file)
+    model = joblib.load("landslide_jpeg_model.joblib")
 
-            features = model["imputer"].transform(features)
-            features = model["scaler"].transform(features)
+    features_imputed = model["imputer"].transform(features)
+    features_scaled = model["scaler"].transform(features_imputed)
 
-            cluster = model["kmeans"].predict(features)[0]
+    cluster = model["kmeans"].predict(features_scaled)[0]
 
-            st.success("Analysis completed!")
+    st.success(f"Image assigned to Cluster {cluster}")
 
-            st.subheader("Clustering Result")
-
-            st.metric(
-                "Assigned Cluster",
-                f"Cluster {cluster}"
-            )
-
-            st.info(
-                "This image has been assigned to a group "
-                "of satellite images with similar extracted "
-                "spectral and terrain characteristics."
-            )
-
-            st.warning(
-                "Cluster assignment is not a direct landslide "
-                "prediction or an engineering safety assessment."
-            )
-
-        except Exception as e:
-            st.error(f"Unable to process image: {e}")
-
-st.divider()
-
-st.caption(
-    "Developed using Landslide4Sense data and K-Means clustering. "
-    "Research and educational demonstration only."
-)
+    st.warning(
+        "This is an image-clustering result, not a confirmed "
+        "landslide prediction or geotechnical risk assessment."
+    )
